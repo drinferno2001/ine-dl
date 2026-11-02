@@ -14,7 +14,6 @@ import urllib3
 import json
 import os
 
-
 request_headers = {
     "User-Agent": "INE/2.7.6 CFNetwork/1240.0.4 Darwin/20.5.0",
     "X-Ine-Mobile": "PMJtkRFFmQ90zc4bU1FHbT4zOMpFPQCFsCnt5m1To6MIKUDUZI6sQLdCKljBJ6Qk",
@@ -23,15 +22,15 @@ request_headers = {
     "Connection": "close"
 }
 
+request_recaptcha_token_option = ""
+
 proxy_config = {
     # "http": "192.168.10.115:8080",
     # "https": "192.168.10.115:8080",
 }
 
-
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 init(autoreset=True)
-
 
 def write_into_file(filename, method, data):
     with open(filename, method, encoding="utf-8") as f:
@@ -456,6 +455,9 @@ def download_aria2c(filename, url):
 
 
 def download_video(course_name, content_uuid, complete_path, index, course_uuid):
+
+    global request_recaptcha_token_option
+
     logger.opt(colors=True).info(f"Fetching video and subs of '{content_uuid}' from '{course_name}'")
 
     resume_path = Path(course_name) / "resume_file.txt"
@@ -466,7 +468,7 @@ def download_video(course_name, content_uuid, complete_path, index, course_uuid)
                 return
 
     video_metadata = requests.get(
-        f"https://video.rmotr.com/api/v1/videos/{content_uuid}/media?parent_type=course&parent_id={course_uuid}",
+        f"https://video.rmotr.com/api/v1/videos/{content_uuid}/media?parent_type=course&parent_id={course_uuid}{request_recaptcha_token_option}",
         headers=request_headers,
         proxies=proxy_config,
         verify=False,
@@ -558,6 +560,12 @@ def download_video(course_name, content_uuid, complete_path, index, course_uuid)
         refresh_token(video_metadata)
         download_video(course_name, content_uuid, complete_path, index, course_uuid)
 
+    elif video_metadata.status_code == 428:
+        req_response = json.loads(video_metadata.text)
+        if "Require User Interaction" in req_response.get("detail"):
+            token = input("428 Raised For reCaptcha v2! Enter a new recaptcha token here for use before proceeding: ")
+            request_recaptcha_token_option = f"&recaptcha_token={token}"
+            download_video(course_name, content_uuid, complete_path, index, course_uuid)
     else:
         logger.opt(colors=True).error(f"There was an issue fetching the video {content_uuid} from {course_name}")
         debug_requests(video_metadata)
