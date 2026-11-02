@@ -2,6 +2,7 @@ from requests_toolbelt.utils import dump
 from colorama import Fore, Style, init
 from loguru import logger
 from sys import stdout
+from sys import exit
 from time import sleep
 from re import findall
 from shutil import copyfileobj
@@ -566,6 +567,13 @@ def download_video(course_name, content_uuid, complete_path, index, course_uuid)
             token = input("428 Raised For reCaptcha v2! Enter a new recaptcha token here for use before proceeding: ")
             request_recaptcha_token_option = f"&recaptcha_token={token}"
             download_video(course_name, content_uuid, complete_path, index, course_uuid)
+
+    elif video_metadata.status_code == 429:
+       req_response = json.loads(video_metadata.text)
+       if "watched the maximum amount of videos in the 24 hour period" in req_response.get("detail"):
+            logger.opt(colors=True).warning("Max number of videos downloaded for the time being. Please wait 24 hours and try again.")
+            exit(0)
+
     else:
         logger.opt(colors=True).error(f"There was an issue fetching the video {content_uuid} from {course_name}")
         debug_requests(video_metadata)
